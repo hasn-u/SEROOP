@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="description" content="مطعم سيروب - قائمة الطعام">
+<meta name="theme-color" content="#004d40">
+<title>Seroop Menu</title>
+<style>
+:root{--gold:#FFD54F;--green:#00332C;--green2:#004d40}
+body{background:linear-gradient(180deg,#002820,#004139);font-family:system-ui,-apple-system,sans-serif;color:white;margin:0;padding:0;text-align:center}
+header{padding:20px 10px;background:var(--green2);display:flex;flex-direction:column;align-items:center;justify-content:center;border-bottom:2px solid var(--gold)}
+header img{width:100px;height:100px;border-radius:50%;object-fit:cover;border:2px solid var(--gold)}
+header h1{margin:10px 0 0 0;color:var(--gold)}
+header h2{margin:0;font-size:18px;color:white}
+.sections{display:flex;flex-wrap:wrap;justify-content:center;gap:15px;margin:20px}
+.section-card,.item-card{background:var(--green2);border:1px solid var(--gold);border-radius:15px;color:white}
+.section-card{width:160px;height:110px;display:flex;flex-direction:column;justify-content:center;align-items:center;font-weight:bold;cursor:pointer;transition:0.3s}
+.section-card:hover{transform:scale(1.05);background:#00695c}
+.items{display:flex;flex-wrap:wrap;justify-content:center;gap:15px;padding:10px}
+.item-card{width:260px;padding:10px}
+.item-card img{width:100%;height:180px;object-fit:cover;border-radius:10px;border:1px solid var(--gold)}
+.item-info{margin-top:8px;line-height:1.4}
+.price-line{display:flex;justify-content:space-between;align-items:center;color:var(--gold);font-weight:bold}
+.desc{font-size:14px;color:#e0e0e0}
+button.back{margin:15px;padding:10px 18px;background:var(--gold);color:var(--green);border:none;border-radius:10px;font-weight:bold;cursor:pointer}
+</style>
+</head>
+<body>
+
+
+<header>
+  <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
+    <div></div>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <img id="restLogo" src="" alt="Logo">
+      <div>
+        <h1 id="restNameAr" style="margin:10px 0 0 0; color:var(--gold);">مطعم سيروب</h1>
+        <h2 id="restNameEn" style="margin:0; font-size:18px; color:white;">Seroop Restaurant</h2>
+      </div>
+    </div>
+    <div id="cartBtnContainer" style="display:flex;flex-direction:column;align-items:center;gap:2px;">
+      <button id="cartBtn" style="background:#FFD54F;color:#00332C;border:none;border-radius:50%;width:54px;height:54px;font-size:30px;font-weight:bold;box-shadow:0 2px 8px #0004;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:0.2s;">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="12" cy="12" r="12" fill="#FFD54F"/>
+          <path d="M7 7h10l-1.5 9h-7L7 7zm2 11a1 1 0 100-2 1 1 0 000 2zm6 0a1 1 0 100-2 1 1 0 000 2z" fill="#00332C"/>
+        </svg>
+      </button>
+      <span style="font-size:17px;font-weight:bold;color:#FFD54F;letter-spacing:1px;margin-top:2px;">طلباتي</span>
+      <span style="font-size:14px;font-weight:normal;color:#fff;">My Orders</span>
+    </div>
+  </div>
+</header>
+
+
+
+<!-- نافذة منبثقة لعرض الطلب -->
+<div id="cartPopup" style="display:none;position:fixed;top:0;left:0;width:100vw;height:100vh;background:#0007;z-index:2000;align-items:center;justify-content:center;">
+  <div id="cartContent" style="background:#004d40;border:2px solid #FFD54F;border-radius:18px;padding:28px 22px;min-width:320px;max-width:90vw;box-shadow:0 2px 18px #0008;display:flex;flex-direction:column;align-items:center;">
+    <h2 style="color:#FFD54F;margin-bottom:12px;">سلة الطلب</h2>
+    <ul id="cartList" style="list-style:none;padding:0;margin:0 0 10px 0;width:100%;"></ul>
+    <button id="closeCartBtn" style="background:#FFD54F;color:#00332C;border:none;border-radius:8px;padding:8px 22px;font-weight:bold;cursor:pointer;font-size:16px;margin-top:8px;">إغلاق</button>
+  </div>
+</div>
+
+<div id="sectionsView" class="sections"></div>
+<div id="itemsView" style="display:none;">
+  <button class="back" onclick="backToSections()">← رجوع</button>
+  <div id="itemsContainer" class="items"></div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
+import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyC31V6LfY7ZwjK7DrawA0AntEmOV8k7XZ8",
+  authDomain: "seroopmenu.firebaseapp.com",
+  databaseURL: "https://seroopmenu-default-rtdb.firebaseio.com",
+  projectId: "seroopmenu",
+  storageBucket: "seroopmenu.appspot.com",
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+let categories={}, items={}, currentSectionId = null, cartItems = [];
+const sectionsView = document.getElementById("sectionsView");
+const itemsView = document.getElementById("itemsView");
+const itemsContainer = document.getElementById("itemsContainer");
+
+// تحميل بيانات الإعدادات
+onValue(ref(db,"settings"),snap=>{
+  const s=snap.val()||{};
+  document.getElementById("restNameAr").textContent=s.nameAr||"مطعم سيروب";
+  document.getElementById("restNameEn").textContent=s.nameEn||"Seroop Restaurant";
+  const logo=document.getElementById("restLogo");
+  logo.src=s.logo||"";
+},{onlyOnce:true});
+
+onValue(ref(db,"categories"),s=>{categories=s.val()||{}; renderSections();},{onlyOnce:false});
+onValue(ref(db,"items"),s=>{
+  items=s.val()||{};
+  if(currentSectionId) openSection(currentSectionId, categories[currentSectionId] || {});
+},{onlyOnce:false});
+
+// دعم زر الرجوع في الهاتف (Back Button)
+window.addEventListener('popstate', function() {
+  if (itemsView.style.display === 'block') {
+    window.backToSections(true);
+  }
+});
+
+function renderSections(){
+  const fragment = document.createDocumentFragment();
+  Object.entries(categories).forEach(([id,cat])=>{
+    const div=document.createElement("div");
+    div.className="section-card";
+    div.innerHTML=`<div>${cat.nameAr}</div><div style="color:var(--gold);font-size:14px;">${cat.nameEn}</div>`;
+    div.onclick=()=>openSection(id,cat);
+    fragment.appendChild(div);
+  });
+  sectionsView.innerHTML="";
+  sectionsView.appendChild(fragment);
+}
+
+function openSection(catID,cat){
+  sectionsView.style.display="none";
+  itemsView.style.display="block";
+  currentSectionId = catID;
+  if (!window._fromPopState) history.pushState({section:catID}, 'section');
+  window._fromPopState = false;
+  
+  const fragment = document.createDocumentFragment();
+  const list=items[catID]||{};
+  Object.entries(list).forEach(([id,it])=>{
+    const c=document.createElement("div");
+    c.className="item-card";
+    c.innerHTML=`
+      <img src="${it.image||''}" loading="lazy">
+      <div class="item-info">
+        <div class="price-line">
+          <span>${it.nameAr}</span>
+          <span>${it.price}</span>
+          <span>${it.nameEn}</span>
+        </div>
+        <div class="desc">${it.descAr||''}</div>
+        <div class="desc">${it.descEn||''}</div>
+      </div>
+      <button class="back" data-item="${id}" data-cat="${catID}" style="background:#FFD54F;color:#00332C;margin-top:10px;font-size:15px;">${window.isInCart(id,catID)?'تمت الإضافة':'إضافة إلى الطلب'}</button>
+    `;
+    const btn = c.querySelector('button');
+    if(window.isInCart(id,catID)){
+      btn.style.background = '#00332C';
+      btn.style.color = '#FFD54F';
+    }
+    btn.onclick = function(){window.addToCart(id,catID,it,btn);};
+    fragment.appendChild(c);
+  });
+  itemsContainer.innerHTML="";
+  itemsContainer.appendChild(fragment);
+}
+
+// إدارة السلة
+
+window.isInCart = function(itemId,catId){
+  return cartItems.find(x=>x.id===itemId && x.catId===catId);
+};
+
+window.addToCart = function(itemId,catId,item,btn){
+  if(!window.isInCart(itemId,catId)){
+    cartItems.push({id:itemId,catId:catId,name:item.nameAr,price:item.price});
+    btn.style.background = '#00332C';
+    btn.style.color = '#FFD54F';
+    btn.textContent = 'تمت الإضافة';
+  }
+  updateCartPopup();
+};
+
+function updateCartPopup(){
+  const list = document.getElementById('cartList');
+  const fragment = document.createDocumentFragment();
+  cartItems.forEach((it,i)=>{
+    const li = document.createElement('li');
+    li.style.marginBottom = '7px';
+    li.innerHTML = `<span style="color:#FFD54F;font-weight:bold;">${it.name}</span> <span style="color:#fff;">${it.price}</span> <button style="background:#ff5a5a;color:#fff;border:none;border-radius:6px;padding:2px 8px;cursor:pointer;font-size:13px;" data-idx="${i}">حذف</button>`;
+    li.querySelector('button').onclick = ()=>window.removeCartItem(i);
+    fragment.appendChild(li);
+  });
+  list.innerHTML = '';
+  list.appendChild(fragment);
+}
+
+window.removeCartItem = function(idx){
+  cartItems.splice(idx,1);
+  updateCartPopup();
+  // تحديث أزرار الأصناف
+  if(currentSectionId && items[currentSectionId]){
+    const buttons = itemsContainer.querySelectorAll('button[data-item]');
+    buttons.forEach(btn=>{
+      const itemId = btn.dataset.item;
+      const catId = btn.dataset.cat;
+      if(!window.isInCart(itemId,catId)){
+        btn.style.background = '#FFD54F';
+        btn.style.color = '#00332C';
+        btn.textContent = 'إضافة إلى الطلب';
+      }
+    });
+  }
+};
+
+// Event handlers
+document.getElementById('cartBtn').onclick = ()=>{
+  document.getElementById('cartPopup').style.display='flex';
+  updateCartPopup();
+  document.body.style.overflow = 'hidden';
+};
+document.getElementById('closeCartBtn').onclick = ()=>{
+  document.getElementById('cartPopup').style.display='none';
+  document.body.style.overflow = '';
+};
+
+window.backToSections=function(fromPopState){
+  sectionsView.style.display="flex";
+  itemsView.style.display="none";
+  currentSectionId = null;
+  if (!fromPopState) history.pushState({}, 'sections');
+  else window._fromPopState = true;
+};
+</script>
+
+</body>
+</html>
